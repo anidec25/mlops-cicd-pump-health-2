@@ -42,8 +42,31 @@ jobs:
         with:
           files: test-results.xml
 
+  model-gate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch main, to compare against its model
+        run: git fetch --depth=1 origin main:refs/remotes/origin/main
+
+      - name: Score this change's model against main's
+        run: python evaluate.py
+
   deploy:
-    needs: test                                 # starts only if the test job passed
+    needs: [test, model-gate]                                # starts only if the test job passed
     if: github.event_name != 'pull_request'     # never from a pull request
     runs-on: ubuntu-latest
     # id-token: write lets the job ask GitHub for an OIDC token,
@@ -97,3 +120,5 @@ jobs:
           cluster: ${{ env.ECS_CLUSTER }}
           service: ${{ env.ECS_SERVICE }}
           wait-for-service-stability: true
+
+  
